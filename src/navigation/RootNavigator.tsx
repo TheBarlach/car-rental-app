@@ -12,6 +12,7 @@ import BookingsScreen from '../features/bookings/screens/BookingsScreen';
 import BookingConfirmationScreen from '../features/bookings/screens/BookingConfirmationScreen';
 
 import MapRouteScreen from '../features/map/screens/MapRouteScreen';
+import SearchScreen from '../features/search/screens/SearchScreen';
 import CarListScreen from '../features/cars/screens/CarListScreen';
 import CarDetailsScreen from '../features/cars/screens/CarDetailsScreen';
 import CreateBookingScreen from '../features/bookings/screens/CreateBookingScreen';
@@ -39,6 +40,7 @@ export type RootStackParamList = {
   Settings: undefined;
 
   Search: undefined;
+  SearchResults: { minPrice?: number; maxPrice?: number } | undefined;
   Map: undefined;
   CarDetails: { id?: string; car?: Car } | undefined;
   CreateBooking: { carId?: string } | undefined;
@@ -98,6 +100,11 @@ export default function RootNavigator() {
 
         <Stack.Screen
           name="Search"
+          component={SearchScreen}
+        />
+
+        <Stack.Screen
+          name="SearchResults"
           component={CarListScreen}
         />
 

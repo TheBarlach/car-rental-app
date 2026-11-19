@@ -10,9 +10,9 @@ import { colors } from '../../../theme/colors';
 import { spacing } from '../../../theme/spacing';
 import { fetchCars, getCarsWithSource, saveCars, toCar, type ApiCar } from '../carService';
 
-type Props = NativeStackScreenProps<RootStackParamList, 'Search'>;
+type Props = NativeStackScreenProps<RootStackParamList, 'SearchResults'>;
 
-export default function CarListScreen({ navigation }: Props) {
+export default function CarListScreen({ navigation, route }: Props) {
   const [cars, setCars] = useState<ApiCar[]>([]);
   const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(true);
@@ -51,15 +51,18 @@ export default function CarListScreen({ navigation }: Props) {
   }
 
   const search = query.trim().toLowerCase();
+  const { minPrice = 0, maxPrice = Infinity } = route.params ?? {};
   const visibleCars = cars.filter((car) =>
-    `${car.make} ${car.model} ${car.color} ${car.year}`.toLowerCase().includes(search)
+    `${car.make} ${car.model} ${car.color} ${car.year}`.toLowerCase().includes(search) &&
+    car.pricePerDay >= minPrice &&
+    car.pricePerDay <= maxPrice
   );
 
   return (
     <SafeAreaView style={styles.safe}>
       <View style={styles.header}>
-        <Text style={styles.title}>Cars</Text>
-        <Text style={styles.description}>Tap the buttons to try the different screens of the app.</Text>
+        <Text style={styles.title}>Search results</Text>
+        <Text style={styles.description}>Available cars matching your search.</Text>
       </View>
 
       <View style={styles.search}>
