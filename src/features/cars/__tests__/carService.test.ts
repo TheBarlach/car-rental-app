@@ -3,6 +3,7 @@ import {
   clearCars,
   fetchCars,
   getCarsWithSource,
+  toCar,
   type ApiCar,
 } from '../carService';
 
@@ -84,6 +85,21 @@ describe('carService', () => {
     // then
     expect(AsyncStorage.removeItem).toHaveBeenCalledWith('cars');
     expect(await AsyncStorage.getItem('cars')).toBeNull();
+  });
+
+  it('maps an API car into the app car model', () => {
+    // when
+    const result = toCar(cars[0]);
+
+    // then
+    expect(result).toMatchObject({
+      id: '1',
+      name: 'Tesla Model S',
+      pricePerDay: 100,
+      status: 'active',
+      year: 2020,
+    });
+    expect(toCar({ ...cars[0], isAvailable: false }).status).toBe('not-active');
   });
 
   it('reports a failed API response', async () => {

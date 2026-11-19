@@ -40,7 +40,7 @@ export type RootStackParamList = {
 
   Search: undefined;
   Map: undefined;
-  CarDetails: { id?: string } | undefined;
+  CarDetails: { id?: string; car?: Car } | undefined;
   CreateBooking: { carId?: string } | undefined;
   Payment: { carId?: string; car?: Car; startDate?: string; endDate?: string } | undefined;
 

@@ -27,6 +27,23 @@ export type ApiCar = {
   isAvailable: boolean;
 };
 
+// The API has fewer fields than the app's Car model, so fill the gap here.
+export function toCar(item: ApiCar): Car {
+  return {
+    id: String(item.id),
+    name: `${item.make} ${item.model}`,
+    registrationNumber: '—',
+    pricePerDay: item.pricePerDay,
+    status: item.isAvailable ? 'active' : 'not-active',
+    carType: '',
+    gearType: '',
+    capacity: '',
+    fuelType: '',
+    description: `${item.year} · ${item.color}`,
+    year: item.year,
+  };
+}
+
 const CARS_URL =
   'https://raw.githubusercontent.com/OthelloEngineer/mobile-software-development-exercises/refs/heads/main/cars.json';
 const CARS_CACHE_KEY = 'cars';

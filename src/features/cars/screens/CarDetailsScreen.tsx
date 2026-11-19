@@ -21,16 +21,19 @@ import type { RootStackParamList } from '../../../navigation/RootNavigator';
 type Props = NativeStackScreenProps<RootStackParamList, 'CarDetails'>;
 
 export default function CarDetailsScreen({ navigation, route }: Props) {
-    // Show the first mock car if no ID was passed.
+    // Search passes the car directly; older callers still pass only an id.
+    const passedCar = route.params?.car;
     const carId = route.params?.id ?? '1';
 
-    const [car, setCar] = useState<Car | null>(null);
-    const [loading, setLoading] = useState(true);
+    const [car, setCar] = useState<Car | null>(passedCar ?? null);
+    const [loading, setLoading] = useState(!passedCar);
     const [error, setError] = useState<string | null>(null);
     const [selectedInsuranceId, setSelectedInsuranceId] = useState<string | null>(null);
     const [selectedStartDate, setSelectedStartDate] = useState(new Date());
     const [selectedEndDate, setSelectedEndDate] = useState(new Date());
     useEffect(() => {
+        if (passedCar) return;
+
         let active = true;
 
         async function loadCar() {
@@ -63,7 +66,7 @@ export default function CarDetailsScreen({ navigation, route }: Props) {
         return () => {
             active = false;
         };
-    }, [carId]);
+    }, [carId, passedCar]);
 
     if (loading) {
         return (

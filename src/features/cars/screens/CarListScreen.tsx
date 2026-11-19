@@ -1,18 +1,20 @@
 import { useEffect, useState } from 'react';
-import { FlatList, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import BottomNavigation from '../../../components/BottomNavigation';
 import Button from '../../../components/Button';
+import Input from '../../../components/Input';
 import type { RootStackParamList } from '../../../navigation/RootNavigator';
 import { colors } from '../../../theme/colors';
 import { spacing } from '../../../theme/spacing';
-import { fetchCars, getCarsWithSource, saveCars, type ApiCar } from '../carService';
+import { fetchCars, getCarsWithSource, saveCars, toCar, type ApiCar } from '../carService';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Search'>;
 
 export default function CarListScreen({ navigation }: Props) {
   const [cars, setCars] = useState<ApiCar[]>([]);
+  const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -48,11 +50,26 @@ export default function CarListScreen({ navigation }: Props) {
     }
   }
 
+  const search = query.trim().toLowerCase();
+  const visibleCars = cars.filter((car) =>
+    `${car.make} ${car.model} ${car.color} ${car.year}`.toLowerCase().includes(search)
+  );
+
   return (
     <SafeAreaView style={styles.safe}>
       <View style={styles.header}>
         <Text style={styles.title}>Cars</Text>
         <Text style={styles.description}>Tap the buttons to try the different screens of the app.</Text>
+      </View>
+
+      <View style={styles.search}>
+        <Input
+          label="Search"
+          icon="search-outline"
+          placeholder="Make, model, color or year"
+          value={query}
+          onChangeText={setQuery}
+        />
       </View>
 
       <View style={styles.actions}>
@@ -65,16 +82,21 @@ export default function CarListScreen({ navigation }: Props) {
       {error && <Text style={styles.error}>{error}</Text>}
 
       <FlatList
-        data={cars}
+        data={visibleCars}
         keyExtractor={(item) => String(item.id)}
         style={styles.list}
         contentContainerStyle={styles.listContent}
         renderItem={({ item }) => (
-          <View style={styles.row}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`${item.make} ${item.model}`}
+            onPress={() => navigation.navigate('CarDetails', { car: toCar(item) })}
+            style={styles.row}
+          >
             <Text style={styles.name}>{item.make} {item.model}</Text>
             <Text style={styles.detail}>{item.year} · {item.color} · {item.pricePerDay} kr./dag</Text>
             {!item.isAvailable && <Text style={styles.unavailable}>Ikke tilgængelig</Text>}
-          </View>
+          </Pressable>
         )}
       />
 
@@ -107,6 +129,9 @@ const styles = StyleSheet.create({
     fontSize: 16,
     lineHeight: 24,
     color: colors.textLabel,
+  },
+  search: {
+    paddingHorizontal: spacing.screenPadding,
   },
   actions: {
     paddingHorizontal: spacing.screenPadding,
