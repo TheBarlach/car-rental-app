@@ -1,27 +1,143 @@
+import { useEffect, useState } from 'react';
+import { FlatList, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import BottomNavigation from '../../../components/BottomNavigation';
 import Button from '../../../components/Button';
-import Screen from '../../../components/Screen';
 import type { RootStackParamList } from '../../../navigation/RootNavigator';
+import { colors } from '../../../theme/colors';
+import { spacing } from '../../../theme/spacing';
+import { fetchCars, getCarsWithSource, saveCars, type ApiCar } from '../carService';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Search'>;
 
 export default function CarListScreen({ navigation }: Props) {
+  const [cars, setCars] = useState<ApiCar[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    getCarsWithSource()
+      .then((result) => {
+        if (!active) return;
+        setCars(result.cars);
+      })
+      .catch((cause: Error) => {
+        if (active) setError(cause.message);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  async function refresh() {
+    setLoading(true);
+    setError(null);
+    try {
+      const fresh = await fetchCars();
+      await saveCars(fresh);
+      setCars(fresh);
+    } catch (cause) {
+      setError((cause as Error).message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
   return (
-    <Screen
-      title="Cars"
-      description="Tap the buttons to try the different screens of the app."
-      footer={
-        <BottomNavigation
-          onSearch={() => navigation.navigate('Search')}
-          onMap={() => navigation.navigate('Map')}
-          onBookings={() => navigation.navigate('Bookings')}
-        />
-      }
-    >
-      <Button title="See car details" onPress={() => navigation.navigate('CarDetails', { id: '3' })} />
-      <Button title="Book a car" onPress={() => navigation.navigate('CreateBooking', { carId: 'demo' })} />
-      <Button title="My bookings" onPress={() => navigation.navigate('MyBooking')} />
-    </Screen>
+    <SafeAreaView style={styles.safe}>
+      <View style={styles.header}>
+        <Text style={styles.title}>Cars</Text>
+        <Text style={styles.description}>Tap the buttons to try the different screens of the app.</Text>
+      </View>
+
+      <View style={styles.actions}>
+        <Button title="See car details" onPress={() => navigation.navigate('CarDetails', { id: '3' })} />
+        <Button title="Book a car" onPress={() => navigation.navigate('CreateBooking', { carId: 'demo' })} />
+        <Button title="My bookings" onPress={() => navigation.navigate('MyBooking')} />
+        <Button title="Opdater biler" onPress={refresh} loading={loading} />
+      </View>
+
+      {error && <Text style={styles.error}>{error}</Text>}
+
+      <FlatList
+        data={cars}
+        keyExtractor={(item) => String(item.id)}
+        style={styles.list}
+        contentContainerStyle={styles.listContent}
+        renderItem={({ item }) => (
+          <View style={styles.row}>
+            <Text style={styles.name}>{item.make} {item.model}</Text>
+            <Text style={styles.detail}>{item.year} · {item.color} · {item.pricePerDay} kr./dag</Text>
+            {!item.isAvailable && <Text style={styles.unavailable}>Ikke tilgængelig</Text>}
+          </View>
+        )}
+      />
+
+      <BottomNavigation
+        onSearch={() => navigation.navigate('Search')}
+        onMap={() => navigation.navigate('Map')}
+        onBookings={() => navigation.navigate('Bookings')}
+      />
+    </SafeAreaView>
   );
 }
+
+const styles = StyleSheet.create({
+  safe: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
+  header: {
+    paddingHorizontal: spacing.screenPadding,
+    paddingTop: spacing.md,
+    paddingBottom: spacing.sm,
+    gap: spacing.sm,
+  },
+  title: {
+    fontSize: 28,
+    fontWeight: '700',
+    color: colors.text,
+  },
+  description: {
+    fontSize: 16,
+    lineHeight: 24,
+    color: colors.textLabel,
+  },
+  actions: {
+    paddingHorizontal: spacing.screenPadding,
+    gap: spacing.sm,
+  },
+  error: {
+    paddingHorizontal: spacing.screenPadding,
+    color: colors.error,
+  },
+  list: {
+    flex: 1,
+    marginTop: spacing.md,
+  },
+  listContent: {
+    paddingHorizontal: spacing.screenPadding,
+    gap: spacing.sm,
+  },
+  row: {
+    padding: spacing.md,
+    borderRadius: spacing.radius,
+    backgroundColor: colors.inputBackground,
+    gap: spacing.xs,
+  },
+  name: {
+    fontWeight: '700',
+    color: colors.text,
+  },
+  detail: {
+    color: colors.textLabel,
+  },
+  unavailable: {
+    color: colors.error,
+  },
+});
