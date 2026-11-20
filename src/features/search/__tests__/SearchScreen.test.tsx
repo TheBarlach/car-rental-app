@@ -50,6 +50,9 @@ describe('SearchScreen', () => {
     await setup();
 
     await act(async () => {
+      screen.getByLabelText('Max price').props.onChangeText('9000');
+    });
+    await act(async () => {
       screen.getByLabelText('Min price').props.onChangeText('2750');
     });
     await act(async () => {

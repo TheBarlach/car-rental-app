@@ -4,7 +4,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import BottomNavigation from '../../../components/BottomNavigation';
 import Button from '../../../components/Button';
-import Input from '../../../components/Input';
 import type { RootStackParamList } from '../../../navigation/RootNavigator';
 import { colors } from '../../../theme/colors';
 import { spacing } from '../../../theme/spacing';
@@ -14,7 +13,6 @@ type Props = NativeStackScreenProps<RootStackParamList, 'SearchResults'>;
 
 export default function CarListScreen({ navigation, route }: Props) {
   const [cars, setCars] = useState<ApiCar[]>([]);
-  const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -50,12 +48,9 @@ export default function CarListScreen({ navigation, route }: Props) {
     }
   }
 
-  const search = query.trim().toLowerCase();
   const { minPrice = 0, maxPrice = Infinity } = route.params ?? {};
-  const visibleCars = cars.filter((car) =>
-    `${car.make} ${car.model} ${car.color} ${car.year}`.toLowerCase().includes(search) &&
-    car.pricePerDay >= minPrice &&
-    car.pricePerDay <= maxPrice
+  const visibleCars = cars.filter(
+    (car) => car.pricePerDay >= minPrice && car.pricePerDay <= maxPrice
   );
 
   return (
@@ -65,20 +60,7 @@ export default function CarListScreen({ navigation, route }: Props) {
         <Text style={styles.description}>Available cars matching your search.</Text>
       </View>
 
-      <View style={styles.search}>
-        <Input
-          label="Search"
-          icon="search-outline"
-          placeholder="Make, model, color or year"
-          value={query}
-          onChangeText={setQuery}
-        />
-      </View>
-
       <View style={styles.actions}>
-        <Button title="See car details" onPress={() => navigation.navigate('CarDetails', { id: '3' })} />
-        <Button title="Book a car" onPress={() => navigation.navigate('CreateBooking', { carId: 'demo' })} />
-        <Button title="My bookings" onPress={() => navigation.navigate('MyBooking')} />
         <Button title="Opdater biler" onPress={refresh} loading={loading} />
       </View>
 
@@ -132,9 +114,6 @@ const styles = StyleSheet.create({
     fontSize: 16,
     lineHeight: 24,
     color: colors.textLabel,
-  },
-  search: {
-    paddingHorizontal: spacing.screenPadding,
   },
   actions: {
     paddingHorizontal: spacing.screenPadding,

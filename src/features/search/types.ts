@@ -45,6 +45,6 @@ export const initialSearchForm: SearchFormState = {
   carType: null,
   fuelType: null,
   insurance: null,
-  minPrice: String(500),
-  maxPrice: String(9000),
+  minPrice: String(0),
+  maxPrice: String(200),
 };

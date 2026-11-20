@@ -3,8 +3,8 @@ import { colors } from '../../theme/colors';
 export const PRICE_RANGE = {
   min: 0,
   max: 10000,
-  initialMin: 500,
-  initialMax: 9000,
+  initialMin: 0,
+  initialMax: 200,
   step: 100,
   minimumRange: 100,
 } as const;

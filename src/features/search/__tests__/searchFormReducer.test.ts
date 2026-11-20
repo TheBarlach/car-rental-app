@@ -200,19 +200,21 @@ describe('searchFormReducer', () => {
 
   describe('commitMinPrice', () => {
     it('springer værdien til step', () => {
-      const next = apply(initialSearchForm, {
-        type: 'setMinPriceText',
-        value: '2750',
-      });
+      const next = apply(
+        initialSearchForm,
+        { type: 'setMaxPriceText', value: '9000' },
+        { type: 'setMinPriceText', value: '2750' },
+      );
 
       expect(apply(next, { type: 'commitMinPrice' }).minPrice).toBe('2800');
     });
 
     it('runder værdier tættere på step ned', () => {
-      const next = apply(initialSearchForm, {
-        type: 'setMinPriceText',
-        value: '1585',
-      });
+      const next = apply(
+        initialSearchForm,
+        { type: 'setMaxPriceText', value: '9000' },
+        { type: 'setMinPriceText', value: '1585' },
+      );
 
       expect(apply(next, { type: 'commitMinPrice' }).minPrice).toBe('1600');
     });
