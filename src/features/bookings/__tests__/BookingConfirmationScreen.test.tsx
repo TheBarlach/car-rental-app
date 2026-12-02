@@ -37,7 +37,7 @@ describe('BookingConfirmationScreen', () => {
 
     expect(
       getByText(
-        "Your car has been reserved. We've sent a confirmation email with all the details.",
+        'Your car has been reserved. The confirmed booking is saved on this device.',
       ),
     ).toBeTruthy();
   });

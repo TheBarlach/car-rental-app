@@ -35,16 +35,48 @@ export type RootStackParamList = {
     // ISO date strings; route params must stay serializable.
     startDate: string;
     endDate: string;
+    bookingId?: string;
+    total?: number;
+    insuranceName?: string;
   } | undefined;
 
   Settings: undefined;
 
   Search: undefined;
-  SearchResults: { minPrice?: number; maxPrice?: number } | undefined;
+  SearchResults:
+    | {
+        minPrice?: number;
+        maxPrice?: number;
+        capacity?: string;
+        gearType?: string;
+        carType?: string;
+        fuelType?: string;
+         insurance?: string;
+         pickupDate?: string;
+         returnDate?: string;
+      }
+    | undefined;
   Map: undefined;
-  CarDetails: { id?: string; car?: Car } | undefined;
+  CarDetails:
+    | {
+        id?: string;
+        car?: Car;
+        pickupDate?: string;
+        returnDate?: string;
+        insurance?: string;
+      }
+    | undefined;
   CreateBooking: { carId?: string } | undefined;
-  Payment: { carId?: string; car?: Car; startDate?: string; endDate?: string } | undefined;
+  Payment:
+    | {
+        carId?: string;
+        car?: Car;
+        startDate?: string;
+        endDate?: string;
+        insuranceName?: string;
+        insurancePricePerDay?: number;
+      }
+    | undefined;
 
   Bookings: undefined;
   BookingDetails: {

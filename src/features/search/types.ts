@@ -1,3 +1,5 @@
+import { PRICE_RANGE } from './priceRange';
+
 export interface PickerItem {
   id: string;
   label: string;
@@ -46,5 +48,5 @@ export const initialSearchForm: SearchFormState = {
   fuelType: null,
   insurance: null,
   minPrice: String(0),
-  maxPrice: String(200),
+  maxPrice: String(PRICE_RANGE.initialMax),
 };

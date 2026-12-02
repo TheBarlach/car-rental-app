@@ -1,4 +1,4 @@
-import { useReducer } from 'react';
+import { useReducer, useState } from 'react';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -16,6 +16,7 @@ import {
 import { DateTimeField } from '../components/DateTimeField';
 import { FilterPicker } from '../components/FilterPicker';
 import { PriceRangeField } from '../components/PriceRangeField';
+import { combineDateAndTime, isValidRentalPeriod } from '../dateTime';
 import { searchFormReducer } from '../searchFormReducer';
 import { initialSearchForm } from '../types';
 import { styles } from './SearchScreen.styles';
@@ -24,6 +25,34 @@ type Props = NativeStackScreenProps<RootStackParamList, 'Search'>;
 
 export default function SearchScreen({ navigation }: Props) {
   const [state, dispatch] = useReducer(searchFormReducer, initialSearchForm);
+  const [dateError, setDateError] = useState<string | null>(null);
+
+  function handleSearch() {
+    const pickupDate = combineDateAndTime(state.pickupDate, state.pickupTime);
+    const returnDate = combineDateAndTime(state.returnDate, state.returnTime);
+
+    if (Boolean(pickupDate) !== Boolean(returnDate)) {
+      setDateError('Vælg både afhentnings- og afleveringsdato for at tjekke ledighed.');
+      return;
+    }
+    if (pickupDate && returnDate && !isValidRentalPeriod(pickupDate, returnDate)) {
+      setDateError('Aflevering skal være efter afhentning.');
+      return;
+    }
+
+    setDateError(null);
+    navigation.navigate('SearchResults', {
+      minPrice: Number(state.minPrice),
+      maxPrice: Number(state.maxPrice),
+      capacity: state.capacity?.label,
+      gearType: state.gearType?.label,
+      carType: state.carType?.label,
+      fuelType: state.fuelType?.label,
+      insurance: state.insurance?.label,
+      pickupDate,
+      returnDate,
+    });
+  }
 
   return (
     <SafeAreaView style={styles.screen}>
@@ -72,6 +101,7 @@ export default function SearchScreen({ navigation }: Props) {
               />
             </View>
           </View>
+          {dateError && <Text style={styles.dateError}>{dateError}</Text>}
         </View>
 
         <View style={styles.formGroup}>
@@ -134,17 +164,13 @@ export default function SearchScreen({ navigation }: Props) {
         <View style={styles.searchButton}>
           <Button
             title="Search"
-            onPress={() =>
-              navigation.navigate('SearchResults', {
-                minPrice: Number(state.minPrice),
-                maxPrice: Number(state.maxPrice),
-              })
-            }
+            onPress={handleSearch}
           />
         </View>
       </ScrollView>
 
       <BottomNavigation
+        active="Search"
         onSearch={() => navigation.navigate('Search')}
         onMap={() => navigation.navigate('Map')}
         onBookings={() => navigation.navigate('Bookings')}

@@ -80,4 +80,8 @@ export const styles = StyleSheet.create({
   searchButton: {
     paddingHorizontal: spacing.screenPadding,
   },
+  dateError: {
+    paddingHorizontal: spacing.screenPadding,
+    color: colors.error,
+  },
 });

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import {
+  Image,
   ScrollView,
   StyleSheet,
   Text,
@@ -10,6 +11,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { mockCars } from '../../../data/mockCars';
 import type { RootStackParamList } from '../../../navigation/RootNavigator';
+import { bookingServiceFee, calculateBookingTotal, getRentalDays } from '../pricing';
 
 type BookingConfirmationScreenProps = {
   navigation?: {
@@ -25,6 +27,8 @@ const demoCar = mockCars[0];
 const fallbackAddress = 'Campusvej 55, 5230 Odense M';
 const demoBooking = {
   carName: demoCar.name,
+  carImage: demoCar.image ?? require('../../map/assets/car-placeholder.png'),
+  hasCarImage: Boolean(demoCar.image),
   registrationNumber: demoCar.registrationNumber,
   pricePerDay: demoCar.pricePerDay,
   startDate: 'Dec 1, 2026',
@@ -33,10 +37,12 @@ const demoBooking = {
 };
 
 const formatDate = (isoDate: string) =>
-  new Date(isoDate).toLocaleDateString('en-US', {
+  new Date(isoDate).toLocaleString('en-US', {
     month: 'short',
     day: 'numeric',
     year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
   });
 
 const generateBookingId = () => {
@@ -53,14 +59,29 @@ export default function BookingConfirmationScreen({
   const details = route?.params;
   const booking = details
     ? {
+        bookingId: details.bookingId ?? bookingId,
         carName: details.car.name,
+        carImage: details.car.image ?? require('../../map/assets/car-placeholder.png'),
+        hasCarImage: Boolean(details.car.image),
         registrationNumber: details.car.registrationNumber,
         pricePerDay: details.car.pricePerDay,
         startDate: formatDate(details.startDate),
         endDate: formatDate(details.endDate),
         address: details.car.location?.name ?? fallbackAddress,
+        total:
+          details.total ??
+          calculateBookingTotal(
+            details.car.pricePerDay,
+            getRentalDays(details.startDate, details.endDate)
+          ),
+        insuranceName: details.insuranceName ?? 'No cover',
       }
-    : demoBooking;
+    : {
+        ...demoBooking,
+        bookingId,
+        total: demoCar.pricePerDay * 6 + bookingServiceFee,
+        insuranceName: 'No cover',
+      };
 
   const handleViewBookings = () => {
     navigation?.navigate('Bookings');
@@ -88,17 +109,18 @@ export default function BookingConfirmationScreen({
       >
 
         <Text style={styles.description}>
-          Your car has been reserved. We&apos;ve sent a confirmation email with
-          all the details.
+          Your car has been reserved. The confirmed booking is saved on this device.
         </Text>
 
         {/* Booking card */}
         <View style={styles.bookingCard}>
           {/* Car information */}
           <View style={styles.carSection}>
-            <View style={styles.carImagePlaceholder}>
-              <Text style={styles.carEmoji}>🚙</Text>
-            </View>
+            <Image
+              source={booking.carImage}
+              style={styles.carImage}
+              resizeMode={booking.hasCarImage ? 'cover' : 'contain'}
+            />
 
             <View style={styles.carDetails}>
               <Text style={styles.carName}>{booking.carName}</Text>
@@ -120,7 +142,7 @@ export default function BookingConfirmationScreen({
               <Text style={styles.detailLabel}>Booking ID</Text>
             </View>
 
-            <Text style={styles.detailValue}>#{bookingId}</Text>
+            <Text style={styles.detailValue}>#{booking.bookingId}</Text>
           </View>
 
           <View style={styles.divider} />
@@ -155,6 +177,22 @@ export default function BookingConfirmationScreen({
             <Text style={[styles.detailValue, styles.locationText]}>
               {booking.address}
             </Text>
+          </View>
+
+          <View style={styles.detailRow}>
+            <View style={styles.detailLabelContainer}>
+              <Text style={styles.detailIcon}>▤</Text>
+              <Text style={styles.detailLabel}>Insurance</Text>
+            </View>
+            <Text style={styles.detailValue}>{booking.insuranceName}</Text>
+          </View>
+
+          <View style={styles.detailRow}>
+            <View style={styles.detailLabelContainer}>
+              <Text style={styles.detailIcon}>¤</Text>
+              <Text style={styles.detailLabel}>Total paid</Text>
+            </View>
+            <Text style={styles.detailValue}>{booking.total} kr</Text>
           </View>
         </View>
 
@@ -257,18 +295,12 @@ const styles = StyleSheet.create({
     padding: 9,
   },
 
-  carImagePlaceholder: {
+  carImage: {
     width: 98,
     height: 62,
     borderRadius: 8,
     backgroundColor: '#E9E9EC',
-    justifyContent: 'center',
-    alignItems: 'center',
     marginRight: 10,
-  },
-
-  carEmoji: {
-    fontSize: 40,
   },
 
   carDetails: {
