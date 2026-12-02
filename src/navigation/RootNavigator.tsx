@@ -12,6 +12,7 @@ import BookingsScreen from '../features/bookings/screens/BookingsScreen';
 import BookingConfirmationScreen from '../features/bookings/screens/BookingConfirmationScreen';
 
 import MapRouteScreen from '../features/map/screens/MapRouteScreen';
+import SearchScreen from '../features/search/screens/SearchScreen';
 import CarListScreen from '../features/cars/screens/CarListScreen';
 import CarDetailsScreen from '../features/cars/screens/CarDetailsScreen';
 import CreateBookingScreen from '../features/bookings/screens/CreateBookingScreen';
@@ -34,15 +35,48 @@ export type RootStackParamList = {
     // ISO date strings; route params must stay serializable.
     startDate: string;
     endDate: string;
+    bookingId?: string;
+    total?: number;
+    insuranceName?: string;
   } | undefined;
 
   Settings: undefined;
 
   Search: undefined;
+  SearchResults:
+    | {
+        minPrice?: number;
+        maxPrice?: number;
+        capacity?: string;
+        gearType?: string;
+        carType?: string;
+        fuelType?: string;
+         insurance?: string;
+         pickupDate?: string;
+         returnDate?: string;
+      }
+    | undefined;
   Map: undefined;
-  CarDetails: { id?: string } | undefined;
+  CarDetails:
+    | {
+        id?: string;
+        car?: Car;
+        pickupDate?: string;
+        returnDate?: string;
+        insurance?: string;
+      }
+    | undefined;
   CreateBooking: { carId?: string } | undefined;
-  Payment: { carId?: string; car?: Car; startDate?: string; endDate?: string } | undefined;
+  Payment:
+    | {
+        carId?: string;
+        car?: Car;
+        startDate?: string;
+        endDate?: string;
+        insuranceName?: string;
+        insurancePricePerDay?: number;
+      }
+    | undefined;
 
   Bookings: undefined;
   BookingDetails: {
@@ -98,6 +132,11 @@ export default function RootNavigator() {
 
         <Stack.Screen
           name="Search"
+          component={SearchScreen}
+        />
+
+        <Stack.Screen
+          name="SearchResults"
           component={CarListScreen}
         />
 

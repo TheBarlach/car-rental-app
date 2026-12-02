@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import {
   ActivityIndicator,
+  Image,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -13,14 +14,16 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { getCarById } from '../../cars/carService';
 import type { Car } from '../../cars/carService';
+import { CAR_DATA_SOURCE } from '../../cars/carDataSource';
 import type { RootStackParamList } from '../../../navigation/RootNavigator';
+import { createConfirmedBooking } from '../bookingService';
+import { bookingServiceFee, calculateBookingTotal } from '../pricing';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Payment'>;
 
 type PaymentMethod = 'card' | 'paypal' | 'applePay';
 const defaultRentalDays = 6;
 const dayInMs = 24 * 60 * 60 * 1000;
-const serviceFee = 150;
 
 export default function PaymentScreen({ navigation, route }: Props) {
   const passedCar = route.params?.car;
@@ -28,6 +31,11 @@ export default function PaymentScreen({ navigation, route }: Props) {
   const [car, setCar] = useState<Car | null>(passedCar ?? null);
   const [loading, setLoading] = useState(!passedCar);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('card');
+  const [paying, setPaying] = useState(false);
+  const [bookingError, setBookingError] = useState<string | null>(null);
+  const [idempotencyKey] = useState(
+    () => `payment-${Date.now()}-${Math.floor(Math.random() * 1_000_000)}`
+  );
   // Use the dates picked on CarDetails; fall back to a demo period when none were passed.
   const [startDate] = useState(() =>
     route.params?.startDate ? new Date(route.params.startDate) : new Date()
@@ -39,7 +47,11 @@ export default function PaymentScreen({ navigation, route }: Props) {
     return date;
   });
   // A booking that starts and ends on the same day counts as one day.
-  const rentalDays = Math.max(1, Math.round((endDate.getTime() - startDate.getTime()) / dayInMs));
+  const duration = endDate.getTime() - startDate.getTime();
+  const rentalDays =
+    duration > 0 ? Math.max(1, Math.ceil(duration / dayInMs)) : 0;
+  const insuranceName = route.params?.insuranceName ?? 'No cover';
+  const insurancePricePerDay = route.params?.insurancePricePerDay ?? 0;
 
   useEffect(() => {
     if (passedCar) return;
@@ -81,7 +93,43 @@ export default function PaymentScreen({ navigation, route }: Props) {
   }
 
   const subtotal = car.pricePerDay * rentalDays;
-  const total = subtotal + serviceFee;
+  const bookingCar = car;
+  const total = calculateBookingTotal(
+    car.pricePerDay,
+    rentalDays,
+    insurancePricePerDay
+  );
+
+  async function handleSimulatedPayment() {
+    if (paying) return;
+    setPaying(true);
+    setBookingError(null);
+    try {
+      const booking = await createConfirmedBooking({
+        idempotencyKey,
+        source: CAR_DATA_SOURCE,
+        car: bookingCar,
+        startDate: startDate.toISOString(),
+        endDate: endDate.toISOString(),
+        insuranceName,
+        insurancePricePerDay,
+      });
+      navigation.replace('BookingConfirmation', {
+        car: bookingCar,
+        startDate: booking.startDate,
+        endDate: booking.endDate,
+        bookingId: booking.id,
+        total: booking.total,
+        insuranceName: booking.insuranceName,
+      });
+    } catch (cause) {
+      setBookingError(
+        cause instanceof Error ? cause.message : 'Could not confirm this booking.'
+      );
+    } finally {
+      setPaying(false);
+    }
+  }
 
   return (
     <SafeAreaView style={styles.screen}>
@@ -95,14 +143,16 @@ export default function PaymentScreen({ navigation, route }: Props) {
 
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.carSummary}>
-          <View style={styles.carImagePlaceholder}>
-            <Text style={styles.carEmoji}>🚘</Text>
-          </View>
+          <Image
+            source={car.image ?? require('../../map/assets/car-placeholder.png')}
+            style={styles.carImage}
+            resizeMode={car.image ? 'cover' : 'contain'}
+          />
           <View style={styles.carInfo}>
             <Text numberOfLines={1} style={styles.carName}>{car.name}</Text>
             <Text style={styles.carPrice}>{car.pricePerDay} kr/day</Text>
             <Text style={styles.dateText}>
-              {formatDate(startDate)} - {formatDate(endDate)} ({rentalDays} days)
+              {formatDate(startDate)} - {formatDate(endDate)} ({rentalDays} {rentalDays === 1 ? 'day' : 'days'})
             </Text>
           </View>
         </View>
@@ -171,8 +221,17 @@ export default function PaymentScreen({ navigation, route }: Props) {
 
         <View style={styles.orderSummary}>
           <Text style={styles.sectionTitle}>Order Summary</Text>
-          <SummaryRow label={`${car.pricePerDay} kr x ${rentalDays} days`} value={`${subtotal} kr`} />
-          <SummaryRow label="Service fee" value={`${serviceFee} kr`} />
+          <SummaryRow
+            label={`${car.pricePerDay} kr x ${rentalDays} ${rentalDays === 1 ? 'day' : 'days'}`}
+            value={`${subtotal} kr`}
+          />
+          {insurancePricePerDay > 0 && (
+            <SummaryRow
+              label={`${insuranceName} (${insurancePricePerDay} kr x ${rentalDays} ${rentalDays === 1 ? 'day' : 'days'})`}
+              value={`${insurancePricePerDay * rentalDays} kr`}
+            />
+          )}
+          <SummaryRow label="Service fee" value={`${bookingServiceFee} kr`} />
           <View style={styles.divider} />
           <View style={styles.totalRow}>
             <Text style={styles.totalLabel}>Total (DKK)</Text>
@@ -182,19 +241,20 @@ export default function PaymentScreen({ navigation, route }: Props) {
       </ScrollView>
 
       <View style={styles.footer}>
-        {/* Demo payment: no money is charged, it goes straight to the confirmation. */}
+        {bookingError && <Text style={styles.error}>{bookingError}</Text>}
+        <Text style={styles.demoNotice}>Demo payment — no money is charged.</Text>
         <Pressable
           accessibilityRole="button"
-          onPress={() =>
-            navigation.replace('BookingConfirmation', {
-              car,
-              startDate: startDate.toISOString(),
-              endDate: endDate.toISOString(),
-            })
-          }
-          style={({ pressed }) => [styles.payButton, pressed && styles.pressed]}
+          disabled={paying || rentalDays === 0}
+          onPress={handleSimulatedPayment}
+          style={({ pressed }) => [
+            styles.payButton,
+            (pressed || paying) && styles.pressed,
+          ]}
         >
-          <Text style={styles.payButtonText}>Pay Now  ♙</Text>
+          <Text style={styles.payButtonText}>
+            {paying ? 'Confirming booking…' : 'Pay Now  ♙'}
+          </Text>
         </Pressable>
       </View>
     </SafeAreaView>
@@ -202,7 +262,12 @@ export default function PaymentScreen({ navigation, route }: Props) {
 }
 
 function formatDate(date: Date) {
-  return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  return date.toLocaleString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  });
 }
 
 function Radio({ selected }: { selected: boolean }) {
@@ -258,15 +323,12 @@ const styles = StyleSheet.create({
   headerSpacer: { width: 32 },
   content: { paddingHorizontal: 20, paddingBottom: 16 },
   carSummary: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12, marginBottom: 18 },
-  carImagePlaceholder: {
+  carImage: {
     width: 118,
     height: 64,
-    alignItems: 'center',
-    justifyContent: 'center',
     borderRadius: 9,
     backgroundColor: '#e8eaf0',
   },
-  carEmoji: { fontSize: 42 },
   carInfo: { flex: 1, gap: 4 },
   carName: { fontSize: 13, fontWeight: '700', color: '#17191f' },
   carPrice: { fontSize: 14, fontWeight: '700', color: '#6266e9' },
@@ -301,5 +363,6 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.78 },
   payButtonText: { color: '#ffffff', fontSize: 17, fontWeight: '700' },
   error: { color: '#991b1b', fontSize: 16 },
+  demoNotice: { color: '#8990a0', fontSize: 11, marginBottom: 6, textAlign: 'center' },
   backLink: { color: '#6266e9', fontSize: 16, fontWeight: '600' },
 });

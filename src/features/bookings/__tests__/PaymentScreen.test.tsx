@@ -1,19 +1,32 @@
 import React from 'react';
 import { fireEvent, render } from '@testing-library/react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import PaymentScreen from '../screens/PaymentScreen';
 import { mockCars } from '../../../data/mockCars';
+import { getSavedBookings } from '../bookingService';
 
 type Props = React.ComponentProps<typeof PaymentScreen>;
 
 describe('PaymentScreen', () => {
+  beforeEach(async () => {
+    jest.clearAllMocks();
+    await AsyncStorage.clear();
+  });
+
   it('goes to the booking confirmation when Pay Now is pressed', async () => {
     const car = mockCars[0];
+    const startDate = new Date(2030, 0, 10, 9).toISOString();
+    const endDate = new Date(2030, 0, 11, 9).toISOString();
     const navigation = { navigate: jest.fn(), replace: jest.fn(), goBack: jest.fn() };
     const screen = await render(
       <PaymentScreen
         navigation={navigation as unknown as Props['navigation']}
-        route={{ key: 'Payment', name: 'Payment', params: { car } } as Props['route']}
+        route={{
+          key: 'Payment',
+          name: 'Payment',
+          params: { car, startDate, endDate },
+        } as Props['route']}
       />,
     );
 
@@ -21,8 +34,9 @@ describe('PaymentScreen', () => {
 
     expect(navigation.replace).toHaveBeenCalledWith(
       'BookingConfirmation',
-      expect.objectContaining({ car }),
+      expect.objectContaining({ car, bookingId: expect.any(String) }),
     );
+    expect(await getSavedBookings()).toHaveLength(1);
   });
 
   it('uses the dates picked on the car details page', async () => {
@@ -40,6 +54,33 @@ describe('PaymentScreen', () => {
     expect(screen.getByText(`${car.pricePerDay} kr x 3 days`)).toBeTruthy();
 
     await fireEvent.press(screen.getByText(/Pay Now/));
-    expect(navigation.replace).toHaveBeenCalledWith('BookingConfirmation', { car, startDate, endDate });
+    expect(navigation.replace).toHaveBeenCalledWith(
+      'BookingConfirmation',
+      expect.objectContaining({ car, startDate, endDate, bookingId: expect.any(String) })
+    );
+  });
+
+  it('includes selected insurance in the checkout total', async () => {
+    const car = mockCars[0];
+    const navigation = { navigate: jest.fn(), replace: jest.fn(), goBack: jest.fn() };
+    const screen = await render(
+      <PaymentScreen
+        navigation={navigation as unknown as Props['navigation']}
+        route={{
+          key: 'Payment',
+          name: 'Payment',
+          params: {
+            car,
+            startDate: new Date(2026, 0, 10, 9).toISOString(),
+            endDate: new Date(2026, 0, 11, 9).toISOString(),
+            insuranceName: 'Full Insurance',
+            insurancePricePerDay: 150,
+          },
+        } as Props['route']}
+      />,
+    );
+
+    expect(screen.getByText('Full Insurance (150 kr x 1 day)')).toBeTruthy();
+    expect(screen.getByText(`${car.pricePerDay + 150 + 150} kr`)).toBeTruthy();
   });
 });
