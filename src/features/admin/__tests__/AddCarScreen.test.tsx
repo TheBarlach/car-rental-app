@@ -261,5 +261,13 @@ describe('AddCarScreen', () => {
     );
 
     expect(mockGoBack).not.toHaveBeenCalled();
+
+    expect(
+      screen.getByText('Car name is required.')
+    ).toBeTruthy();
+
+    expect(
+      screen.getByText('Select a fuel type.')
+    ).toBeTruthy();
   });
 });

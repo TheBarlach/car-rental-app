@@ -16,6 +16,7 @@ import {
   CarStatus,
   mockCars,
 } from '../../../data/mockCars';
+import { validateCarForm } from '../carFormValidation';
 
 type Props = NativeStackScreenProps<
   RootStackParamList,
@@ -27,6 +28,7 @@ export default function CarSettingsScreen({
   route,
 }: Props) {
   const { carId } = route.params;
+  const [formErrors, setFormErrors] = useState<string[]>([]);
 
   const car = mockCars.find(
     (item) => item.id === carId
@@ -120,21 +122,37 @@ export default function CarSettingsScreen({
           <Text style={styles.notFoundText}>
             Car not found
           </Text>
+          <Pressable
+            accessibilityRole="button"
+            style={styles.notFoundBackButton}
+            onPress={() => navigation.goBack()}
+          >
+            <Text style={styles.notFoundBackText}>
+              Go back
+            </Text>
+          </Pressable>
         </View>
       </SafeAreaView>
     );
   }
 
   const handleSave = () => {
-    const parsedPrice = Number(pricePerDay);
+    const errors = validateCarForm({
+      name,
+      registrationNumber,
+      pricePerDay,
+      carType,
+      gearType,
+      capacity,
+      fuelType,
+    });
+    setFormErrors(errors);
 
-    if (
-      !name.trim() ||
-      !pricePerDay.trim() ||
-      Number.isNaN(parsedPrice)
-    ) {
+    if (errors.length > 0) {
       return;
     }
+
+    const parsedPrice = Number(pricePerDay.trim());
 
     const selectedCar = mockCars.find(
       (item) => item.id === carId
@@ -500,6 +518,15 @@ export default function CarSettingsScreen({
 
         {/* Fixed bottom: stays visible while the form scrolls */}
         <View style={styles.footer}>
+          {formErrors.length > 0 && (
+            <View testID="form-errors" style={styles.formErrors}>
+              {formErrors.map((message) => (
+                <Text key={message} style={styles.formErrorText}>
+                  {message}
+                </Text>
+              ))}
+            </View>
+          )}
           <Pressable
             testID="save-button"
             style={styles.saveButton}
@@ -534,6 +561,16 @@ const styles = StyleSheet.create({
 
   notFoundText: {
     fontSize: 18,
+    fontWeight: '600',
+  },
+
+  notFoundBackButton: {
+    marginTop: 16,
+  },
+
+  notFoundBackText: {
+    color: '#6266E9',
+    fontSize: 16,
     fontWeight: '600',
   },
 
@@ -586,6 +623,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18,
     paddingTop: 14,
     paddingBottom: 24,
+  },
+
+  formErrors: {
+    marginBottom: 8,
+    gap: 2,
+  },
+
+  formErrorText: {
+    color: '#DC2626',
+    fontSize: 13,
   },
 
   footer: {

@@ -17,12 +17,16 @@ import { spacing } from '../../../theme/spacing';
 import { typography } from '../../../theme/typography';
 
 import type { RootStackParamList } from '../../../navigation/RootNavigator';
+import { useAuth } from '../AuthProvider';
+import { login } from '../authService';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Login'>;
 
 export default function LoginScreen({ navigation }: Props) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [loading, setLoading] = useState(false);
+  const { setUser } = useAuth();
 
   const [errors, setErrors] = useState<{
     email?: string;
@@ -37,6 +41,8 @@ export default function LoginScreen({ navigation }: Props) {
 
     if (!email.trim()) {
       next.email = 'Email is required';
+    } else if (!/\S+@\S+\.\S+/.test(email)) {
+      next.email = 'Enter a valid email';
     }
 
     if (!password) {
@@ -53,9 +59,15 @@ export default function LoginScreen({ navigation }: Props) {
       return;
     }
 
-    // TODO: connect to authService.login(email, password).
-    // Until then any non-empty email and password signs the user in.
-    navigation.replace('Map');
+    // Demo login: any valid email and non-empty password signs the user in.
+    setLoading(true);
+    try {
+      setUser(await login(email));
+      // Reset so the back button cannot return to the login screen.
+      navigation.reset({ index: 0, routes: [{ name: 'Map' }] });
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -100,6 +112,7 @@ export default function LoginScreen({ navigation }: Props) {
         <Button
           title="Sign In"
           onPress={handleSignIn}
+          loading={loading}
         />
       </View>
 

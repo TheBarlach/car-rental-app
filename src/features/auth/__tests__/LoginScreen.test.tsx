@@ -1,11 +1,12 @@
 import React from 'react';
-import { fireEvent, render } from '@testing-library/react-native';
+import { fireEvent, render, waitFor } from '@testing-library/react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import LoginScreen from '../screens/LoginScreen';
 
 type Props = React.ComponentProps<typeof LoginScreen>;
 
 async function setup() {
-  const navigation = { navigate: jest.fn(), replace: jest.fn(), goBack: jest.fn() };
+  const navigation = { navigate: jest.fn(), replace: jest.fn(), reset: jest.fn(), goBack: jest.fn() };
   const utils = await render(
     <LoginScreen
       navigation={navigation as unknown as Props['navigation']}
@@ -16,11 +17,8 @@ async function setup() {
 }
 
 describe('LoginScreen', () => {
-  beforeEach(() => {
-    jest.spyOn(console, 'log').mockImplementation(() => {});
-  });
-  afterEach(() => {
-    jest.restoreAllMocks();
+  beforeEach(async () => {
+    await AsyncStorage.clear();
   });
 
   it('shows the welcome title and the form', async () => {
@@ -42,17 +40,28 @@ describe('LoginScreen', () => {
     await fireEvent.changeText(getByPlaceholderText('Enter email'), 'test@example.com');
     await fireEvent.press(getByText('Sign In'));
     expect(getByText('Password is required')).toBeTruthy();
-    expect(navigation.replace).not.toHaveBeenCalled();
+    expect(navigation.reset).not.toHaveBeenCalled();
   });
 
-  it('signs in with any non-empty email and password', async () => {
-    const { getByText, getByPlaceholderText, queryByText, navigation } = await setup();
+  it('rejects an email without a valid format', async () => {
+    const { getByText, getByPlaceholderText, navigation } = await setup();
     await fireEvent.changeText(getByPlaceholderText('Enter email'), 'not-a-real-user');
+    await fireEvent.changeText(getByPlaceholderText('Enter password'), 'x');
+    await fireEvent.press(getByText('Sign In'));
+    expect(getByText('Enter a valid email')).toBeTruthy();
+    expect(navigation.reset).not.toHaveBeenCalled();
+  });
+
+  it('signs in with any valid email and non-empty password', async () => {
+    const { getByText, getByPlaceholderText, queryByText, navigation } = await setup();
+    await fireEvent.changeText(getByPlaceholderText('Enter email'), 'test@example.com');
     await fireEvent.changeText(getByPlaceholderText('Enter password'), 'x');
     await fireEvent.press(getByText('Sign In'));
     expect(queryByText('Email is required')).toBeNull();
     expect(queryByText('Password is required')).toBeNull();
-    expect(navigation.replace).toHaveBeenCalledWith('Map');
+    await waitFor(() =>
+      expect(navigation.reset).toHaveBeenCalledWith({ index: 0, routes: [{ name: 'Map' }] })
+    );
   });
 
   it('navigates to ForgotPassword and Register', async () => {

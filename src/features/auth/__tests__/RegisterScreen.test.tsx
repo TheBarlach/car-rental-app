@@ -1,11 +1,13 @@
 import React from 'react';
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import RegisterScreen from '../screens/RegisterScreen';
+import { login } from '../authService';
 
 type Props = React.ComponentProps<typeof RegisterScreen>;
 
 async function setup() {
-  const navigation = { navigate: jest.fn(), replace: jest.fn(), goBack: jest.fn() };
+  const navigation = { navigate: jest.fn(), replace: jest.fn(), reset: jest.fn(), goBack: jest.fn() };
   const utils = await render(
     <RegisterScreen
       navigation={navigation as unknown as Props['navigation']}
@@ -31,11 +33,8 @@ async function fillValid(
 }
 
 describe('RegisterScreen', () => {
-  beforeEach(() => {
-    jest.spyOn(console, 'log').mockImplementation(() => {});
-  });
-  afterEach(() => {
-    jest.restoreAllMocks();
+  beforeEach(async () => {
+    await AsyncStorage.clear();
   });
 
   it('shows errors when submitting empty fields', async () => {
@@ -77,8 +76,13 @@ describe('RegisterScreen', () => {
     await fireEvent.press(utils.getByText(/I accept terms and conditions/));
     await fireEvent.press(utils.getByText('Sign Up'));
     await waitFor(() =>
-      expect(utils.navigation.replace).toHaveBeenCalledWith('Map')
+      expect(utils.navigation.reset).toHaveBeenCalledWith({ index: 0, routes: [{ name: 'Map' }] })
     );
+    // The name is remembered, so signing in later shows the same user.
+    expect(await login('TEST@example.com')).toEqual({
+      name: 'Test User',
+      email: 'test@example.com',
+    });
   });
 
   it('has a link back to Login', async () => {

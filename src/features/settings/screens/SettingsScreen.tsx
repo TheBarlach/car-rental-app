@@ -15,6 +15,8 @@ import SettingsRow from '../../../components/SettingsRow';
 import BottomNavigation from '../../../components/BottomNavigation';
 
 import { RootStackParamList } from '../../../navigation/RootNavigator';
+import { useAuth } from '../../auth/AuthProvider';
+import { getInitials } from '../../auth/authService';
 import { colors } from '../../../theme/colors';
 import { spacing } from '../../../theme/spacing';
 import { typography } from '../../../theme/typography';
@@ -23,6 +25,13 @@ type Props = NativeStackScreenProps<RootStackParamList, 'Settings'>;
 
 export default function SettingsScreen({ navigation }: Props) {
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
+  const { user, setUser } = useAuth();
+
+  const handleLogout = () => {
+    setUser(null);
+    // Reset so the back button cannot return into the app after logging out.
+    navigation.reset({ index: 0, routes: [{ name: 'Login' }] });
+  };
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -38,12 +47,14 @@ export default function SettingsScreen({ navigation }: Props) {
 
             <View style={styles.profileCard}>
               <View style={styles.avatar}>
-                <Text style={styles.avatarText}>MM</Text>
+                <Text style={styles.avatarText}>
+                  {user ? getInitials(user.name) : '?'}
+                </Text>
               </View>
 
               <View style={styles.profileInfo}>
-                <Text style={styles.name}>Maria Mikkelsen</Text>
-                <Text style={styles.email}>maria.mikkelsen@gmail.com</Text>
+                <Text style={styles.name}>{user?.name ?? 'Guest'}</Text>
+                <Text style={styles.email}>{user?.email ?? 'Not signed in'}</Text>
               </View>
             </View>
 
@@ -58,20 +69,6 @@ export default function SettingsScreen({ navigation }: Props) {
                 title="Personal Information"
                 icon="person-circle-outline"
                 onPress={() => navigation.navigate('PersonalInformation')}
-              />
-
-              <SettingsRow
-                title="Driver's License"
-                icon="car-outline"
-                onPress={() => navigation.navigate('DriversLicense')}
-                rightText="Verified"
-              />
-
-              <SettingsRow
-                title="Payment Methods"
-                icon="card-outline"
-                onPress={() => navigation.navigate('PaymentMethods')}
-                rightText="2 cards"
               />
 
               <SettingsRow
@@ -116,7 +113,8 @@ export default function SettingsScreen({ navigation }: Props) {
 
             <Pressable
               style={styles.logoutButton}
-              onPress={() => navigation.navigate('Login')}
+              accessibilityRole="button"
+              onPress={handleLogout}
             >
               <Text style={styles.logoutText}>Log Out</Text>
             </Pressable>

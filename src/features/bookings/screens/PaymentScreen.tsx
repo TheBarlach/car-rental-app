@@ -18,6 +18,7 @@ import { CAR_DATA_SOURCE } from '../../cars/carDataSource';
 import type { RootStackParamList } from '../../../navigation/RootNavigator';
 import { createConfirmedBooking } from '../bookingService';
 import { bookingServiceFee, calculateBookingTotal } from '../pricing';
+import { validateCard, type CardErrors } from '../cardValidation';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Payment'>;
 
@@ -33,6 +34,10 @@ export default function PaymentScreen({ navigation, route }: Props) {
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('card');
   const [paying, setPaying] = useState(false);
   const [bookingError, setBookingError] = useState<string | null>(null);
+  const [cardNumber, setCardNumber] = useState('');
+  const [cardExpiry, setCardExpiry] = useState('');
+  const [cardCvc, setCardCvc] = useState('');
+  const [cardErrors, setCardErrors] = useState<CardErrors>({});
   const [idempotencyKey] = useState(
     () => `payment-${Date.now()}-${Math.floor(Math.random() * 1_000_000)}`
   );
@@ -102,8 +107,21 @@ export default function PaymentScreen({ navigation, route }: Props) {
 
   async function handleSimulatedPayment() {
     if (paying) return;
-    setPaying(true);
     setBookingError(null);
+
+    if (paymentMethod === 'card') {
+      const errors = validateCard({
+        number: cardNumber,
+        expiry: cardExpiry,
+        cvc: cardCvc,
+      });
+      setCardErrors(errors);
+      if (Object.keys(errors).length > 0) return;
+    } else {
+      setCardErrors({});
+    }
+
+    setPaying(true);
     try {
       const booking = await createConfirmedBooking({
         idempotencyKey,
@@ -176,30 +194,43 @@ export default function PaymentScreen({ navigation, route }: Props) {
                 <TextInput
                   accessibilityLabel="Card number"
                   keyboardType="number-pad"
+                  maxLength={23}
                   placeholder="1234 5678 9012 3456"
                   placeholderTextColor="#b9bdc7"
-                  style={styles.input}
+                  style={[styles.input, !!cardErrors.number && styles.inputError]}
+                  value={cardNumber}
+                  onChangeText={setCardNumber}
                 />
+                {!!cardErrors.number && <Text style={styles.fieldError}>{cardErrors.number}</Text>}
                 <View style={styles.smallFieldsRow}>
                   <View style={styles.smallField}>
                     <Text style={styles.fieldLabel}>Expiry Date</Text>
                     <TextInput
                       accessibilityLabel="Expiry date"
+                      keyboardType="numbers-and-punctuation"
+                      maxLength={7}
                       placeholder="MM / YY"
                       placeholderTextColor="#b9bdc7"
-                      style={styles.input}
+                      style={[styles.input, !!cardErrors.expiry && styles.inputError]}
+                      value={cardExpiry}
+                      onChangeText={setCardExpiry}
                     />
+                    {!!cardErrors.expiry && <Text style={styles.fieldError}>{cardErrors.expiry}</Text>}
                   </View>
                   <View style={styles.smallField}>
                     <Text style={styles.fieldLabel}>CVC</Text>
                     <TextInput
                       accessibilityLabel="CVC"
                       keyboardType="number-pad"
+                      maxLength={4}
                       placeholder="123"
                       placeholderTextColor="#b9bdc7"
                       secureTextEntry
-                      style={styles.input}
+                      style={[styles.input, !!cardErrors.cvc && styles.inputError]}
+                      value={cardCvc}
+                      onChangeText={setCardCvc}
                     />
+                    {!!cardErrors.cvc && <Text style={styles.fieldError}>{cardErrors.cvc}</Text>}
                   </View>
                 </View>
               </View>
@@ -363,6 +394,8 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.78 },
   payButtonText: { color: '#ffffff', fontSize: 17, fontWeight: '700' },
   error: { color: '#991b1b', fontSize: 16 },
+  inputError: { borderWidth: 1, borderColor: '#dc2626' },
+  fieldError: { color: '#dc2626', fontSize: 11 },
   demoNotice: { color: '#8990a0', fontSize: 11, marginBottom: 6, textAlign: 'center' },
   backLink: { color: '#6266e9', fontSize: 16, fontWeight: '600' },
 });
