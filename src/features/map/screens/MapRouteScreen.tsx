@@ -17,6 +17,7 @@ export default function MapRouteScreen({ navigation }: Props) {
       headerRight={<SettingsIcon onPress={() => navigation.navigate('Settings')} />}
       footer={
         <BottomNavigation
+          active="Map"
           onSearch={() => navigation.navigate('Search')}
           onMap={() => navigation.navigate('Map')}
           onBookings={() => navigation.navigate('Bookings')}

@@ -1,7 +1,13 @@
-export type BookingStatus = 'Waiting for pick-up' | 'Driving';
+export type BookingStatus =
+  | 'Waiting for pick-up'
+  | 'Driving'
+  | 'Confirmed'
+  | 'Cancelled';
 
 export type Booking = {
   id: string;
+  idempotencyKey?: string;
+  source?: 'github' | 'local';
   carId: string;
   vehicleName: string;
   dailyRate: number;
@@ -17,4 +23,6 @@ export type Booking = {
   fuel: string;
   assistance: string;
   description: string;
+  insuranceName?: string;
+  insurancePricePerDay?: number;
 };

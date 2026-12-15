@@ -1,17 +1,47 @@
 import { Ionicons } from '@expo/vector-icons';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { RootStackParamList } from '../../../navigation/RootNavigator';
 import { colors } from '../../../theme/colors';
 import { spacing } from '../../../theme/spacing';
 import { typography } from '../../../theme/typography';
+import { getBookingCarImage } from '../bookingCarImage';
 import { getBookingById } from '../bookingService';
+import type { Booking } from '../types';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'BookingDetails'>;
 
 export default function BookingDetailsScreen({ navigation, route }: Props) {
-  const booking = getBookingById(route.params.bookingId);
+  const [booking, setBooking] = useState<Booking | undefined>();
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    getBookingById(route.params.bookingId)
+      .then((result) => {
+        if (active) setBooking(result);
+      })
+      .catch(() => {
+        if (active) setBooking(undefined);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [route.params.bookingId]);
+
+  if (loading) {
+    return (
+      <SafeAreaView style={styles.screen}>
+        <ActivityIndicator accessibilityLabel="Loading booking" color={colors.primary} />
+      </SafeAreaView>
+    );
+  }
 
   if (!booking) {
     return (
@@ -24,18 +54,23 @@ export default function BookingDetailsScreen({ navigation, route }: Props) {
     );
   }
 
+  const bookingCarImage = getBookingCarImage(booking);
+
   return (
     <SafeAreaView style={styles.screen}>
       <View style={styles.body}>
         <ScrollView showsVerticalScrollIndicator={false}>
           <View style={styles.hero}>
             <Image
-              source={require('../../map/assets/car-placeholder.png')}
+              source={
+                bookingCarImage
+                  ?? require('../../map/assets/car-placeholder.png')
+              }
               style={styles.vehicleImage}
-              resizeMode="contain"
+              resizeMode={bookingCarImage ? 'cover' : 'contain'}
             />
             <View style={styles.photoCount}>
-              <Text style={styles.photoCountText}>1/2</Text>
+              <Text style={styles.photoCountText}>1/1</Text>
             </View>
           </View>
 
@@ -69,12 +104,12 @@ export default function BookingDetailsScreen({ navigation, route }: Props) {
 
             <Text style={styles.sectionTitle}>Rental Period</Text>
             <View style={styles.dateRow}>
-              <DateField label="Pick-up" date="01 may 2026" />
-              <DateField label="Return" date="02 may 2026" />
+              <DateField label="Pick-up" date={formatBookingDate(booking.startDate)} />
+              <DateField label="Return" date={formatBookingDate(booking.endDate)} />
             </View>
 
             <Text style={styles.sectionTitle}>Insurance</Text>
-            <Text style={styles.insuranceLabel}>Full cover</Text>
+            <Text style={styles.insuranceLabel}>{booking.insuranceName ?? 'No cover'}</Text>
 
             <View style={styles.updatesPanel}>
               <Text style={styles.updatesTitle}>Updates</Text>
@@ -94,6 +129,19 @@ export default function BookingDetailsScreen({ navigation, route }: Props) {
       </View>
     </SafeAreaView>
   );
+}
+
+function formatBookingDate(value: string) {
+  if (!/^\d{4}-\d{2}-\d{2}T/.test(value)) return value;
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return value;
+  return date.toLocaleString('en-US', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  });
 }
 
 function SpecTile({ icon, label }: { icon: keyof typeof Ionicons.glyphMap; label: string }) {

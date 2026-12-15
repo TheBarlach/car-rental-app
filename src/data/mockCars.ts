@@ -32,6 +32,8 @@ export type Car = {
   capacity: string;
   fuelType: string;
   description: string;
+  // Only present on the local search data; the GitHub API has no insurance field.
+  insurance?: string;
   image?: ImageSourcePropType | null;
   // The fields below are optional because cars added on the admin page don't have them.
   year?: number;
@@ -43,7 +45,8 @@ export type Car = {
 };
 
 export const defaultInsuranceOptions: InsuranceOption[] = [
-  { id: 'basic', name: 'Basic Insurance', pricePerDay: 0 },
+  { id: 'none', name: 'No cover', pricePerDay: 0 },
+  { id: 'liability', name: 'Liability Insurance', pricePerDay: 75 },
   { id: 'full', name: 'Full Insurance', pricePerDay: 150 },
 ];
 

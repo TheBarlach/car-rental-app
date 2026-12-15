@@ -4,6 +4,7 @@ import { Dropdown } from 'react-native-element-dropdown';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import {
     ActivityIndicator,
+    Image,
     Pressable,
     ScrollView,
     StyleSheet,
@@ -17,20 +18,71 @@ import { getCarById } from '../carService';
 import { defaultInsuranceOptions } from '../../../data/mockCars';
 import type { Car } from '../carService';
 import type { RootStackParamList } from '../../../navigation/RootNavigator';
+import { calculateBookingTotal, getRentalDays } from '../../bookings/pricing';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'CarDetails'>;
 
+function defaultPickupDate() {
+    const date = new Date();
+    date.setHours(9, 0, 0, 0);
+    return date;
+}
+
+function nextDay(date: Date) {
+    const result = new Date(date);
+    result.setDate(result.getDate() + 1);
+    return result;
+}
+
+function withTimeFrom(selectedDate: Date, currentDate: Date) {
+    const result = new Date(selectedDate);
+    result.setHours(currentDate.getHours(), currentDate.getMinutes(), 0, 0);
+    return result;
+}
+
+function formatSelectedDate(date: Date) {
+    return date.toLocaleDateString('en-GB', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+    });
+}
+
+function initialInsuranceId(car: Car | null, insuranceName?: string) {
+    if (!car || !insuranceName) return null;
+    return (car.insuranceOptions ?? defaultInsuranceOptions)
+        .find((option) => option.name === insuranceName)?.id ?? null;
+}
+
 export default function CarDetailsScreen({ navigation, route }: Props) {
-    // Show the first mock car if no ID was passed.
+    // Search passes the car directly; older callers still pass only an id.
+    const passedCar = route.params?.car;
     const carId = route.params?.id ?? '1';
 
-    const [car, setCar] = useState<Car | null>(null);
-    const [loading, setLoading] = useState(true);
+    const [car, setCar] = useState<Car | null>(passedCar ?? null);
+    const [loading, setLoading] = useState(!passedCar);
     const [error, setError] = useState<string | null>(null);
-    const [selectedInsuranceId, setSelectedInsuranceId] = useState<string | null>(null);
-    const [selectedStartDate, setSelectedStartDate] = useState(new Date());
-    const [selectedEndDate, setSelectedEndDate] = useState(new Date());
+    const [selectedInsuranceId, setSelectedInsuranceId] = useState<string | null>(() =>
+        initialInsuranceId(passedCar ?? null, route.params?.insurance)
+    );
+    const [selectedStartDate, setSelectedStartDate] = useState(() =>
+        route.params?.pickupDate
+            ? new Date(route.params.pickupDate)
+            : defaultPickupDate()
+    );
+    const [selectedEndDate, setSelectedEndDate] = useState(() =>
+        route.params?.returnDate
+            ? new Date(route.params.returnDate)
+            : nextDay(
+                route.params?.pickupDate
+                    ? new Date(route.params.pickupDate)
+                    : defaultPickupDate()
+            )
+    );
+    const [openDatePicker, setOpenDatePicker] = useState<'start' | 'end' | null>(null);
     useEffect(() => {
+        if (passedCar) return;
+
         let active = true;
 
         async function loadCar() {
@@ -63,7 +115,7 @@ export default function CarDetailsScreen({ navigation, route }: Props) {
         return () => {
             active = false;
         };
-    }, [carId]);
+    }, [carId, passedCar]);
 
     if (loading) {
         return (
@@ -93,6 +145,18 @@ export default function CarDetailsScreen({ navigation, route }: Props) {
         { label: 'Seats', value: car.capacity },
         { label: 'Location', value: car.location?.name },
     ].filter((spec): spec is { label: string; value: string } => Boolean(spec.value));
+    const insuranceOptions = car.insuranceOptions ?? defaultInsuranceOptions;
+    const selectedInsurance = insuranceOptions.find(
+        (option) => option.id === selectedInsuranceId
+    );
+    const hasValidPeriod = selectedEndDate.getTime() > selectedStartDate.getTime();
+    const estimatedTotal = hasValidPeriod
+        ? calculateBookingTotal(
+            car.pricePerDay,
+            getRentalDays(selectedStartDate, selectedEndDate),
+            selectedInsurance?.pricePerDay ?? 0
+        )
+        : null;
 
     return (
         <SafeAreaView style={styles.screen}>
@@ -108,6 +172,22 @@ export default function CarDetailsScreen({ navigation, route }: Props) {
                 <Text style={styles.headerTitle}>Car details</Text>
                 <View style={styles.headerSpacer} />
             </View>
+
+            {car.image ? (
+                <Image
+                    source={car.image}
+                    style={styles.carImage}
+                    resizeMode="cover"
+                    accessibilityLabel={`${car.name} image`}
+                />
+            ) : (
+                <Image
+                    source={require('../../map/assets/car-placeholder.png')}
+                    resizeMode="contain"
+                    accessibilityLabel={`${car.name} photo placeholder`}
+                    style={styles.carImage}
+                />
+            )}
 
             <ScrollView
                 style={styles.scroll}
@@ -161,7 +241,7 @@ export default function CarDetailsScreen({ navigation, route }: Props) {
                             selectedTextStyle={styles.dropdownSelectedText}
                             itemTextStyle={styles.dropdownItemText}
                             containerStyle={styles.dropdownList}
-                            data={car.insuranceOptions ?? defaultInsuranceOptions}
+                            data={insuranceOptions}
                             labelField="name"
                             valueField="id"
                             placeholder="Select type of insurance"
@@ -170,36 +250,91 @@ export default function CarDetailsScreen({ navigation, route }: Props) {
                                 setSelectedInsuranceId(item.id)
                             }
                         />
+                        {selectedInsurance && (
+                            <Text style={styles.secondary}>
+                                {selectedInsurance.pricePerDay === 0
+                                    ? 'No extra daily cost'
+                                    : `+${selectedInsurance.pricePerDay} kr/day`}
+                            </Text>
+                        )}
                     </View>
 
                     <View style={styles.section}>
                         <Text style={styles.heading}>Start date</Text>
-                        <DateTimePicker
-                            value={selectedStartDate}
-                            mode="date"
-                            maximumDate={selectedEndDate}
-                            onValueChange={(_, date) => setSelectedStartDate(date)}
-                        />
+                        <Pressable
+                            accessibilityRole="button"
+                            accessibilityLabel="Start date"
+                            style={styles.dateTrigger}
+                            onPress={() => setOpenDatePicker('start')}
+                        >
+                            <Text style={styles.dateTriggerText}>
+                                {formatSelectedDate(selectedStartDate)}
+                            </Text>
+                        </Pressable>
+                        {openDatePicker === 'start' && (
+                            <DateTimePicker
+                                testID="start-date-picker"
+                                value={selectedStartDate}
+                                mode="date"
+                                maximumDate={selectedEndDate}
+                                onValueChange={(_, date) => {
+                                    setOpenDatePicker(null);
+                                    if (date) {
+                                        setSelectedStartDate(
+                                            withTimeFrom(date, selectedStartDate)
+                                        );
+                                    }
+                                }}
+                            />
+                        )}
                         <Text style={styles.heading}>End date</Text>
-                        <DateTimePicker
-                            value={selectedEndDate}
-                            mode="date"
-                            minimumDate={selectedStartDate}
-                            onValueChange={(_, date) => setSelectedEndDate(date)}
-                        />
+                        <Pressable
+                            accessibilityRole="button"
+                            accessibilityLabel="End date"
+                            style={styles.dateTrigger}
+                            onPress={() => setOpenDatePicker('end')}
+                        >
+                            <Text style={styles.dateTriggerText}>
+                                {formatSelectedDate(selectedEndDate)}
+                            </Text>
+                        </Pressable>
+                        {openDatePicker === 'end' && (
+                            <DateTimePicker
+                                testID="end-date-picker"
+                                value={selectedEndDate}
+                                mode="date"
+                                minimumDate={selectedStartDate}
+                                onValueChange={(_, date) => {
+                                    setOpenDatePicker(null);
+                                    if (date) {
+                                        setSelectedEndDate(
+                                            withTimeFrom(date, selectedEndDate)
+                                        );
+                                    }
+                                }}
+                            />
+                        )}
                     </View>
+                    <Text style={styles.secondary}>
+                        {estimatedTotal === null
+                            ? 'Return time must be after pick-up time.'
+                            : `Estimated total: ${estimatedTotal} kr`}
+                    </Text>
                 </View>
             </ScrollView>
 
             <View style={styles.footer}>
                 <Button
                     title="Continue to Book"
+                    disabled={!hasValidPeriod}
                     onPress={() =>
                         navigation.navigate('Payment', {
                             carId: car.id,
                             car,
                             startDate: selectedStartDate.toISOString(),
                             endDate: selectedEndDate.toISOString(),
+                            insuranceName: selectedInsurance?.name ?? 'No cover',
+                            insurancePricePerDay: selectedInsurance?.pricePerDay ?? 0,
                         })
                     }
                 />
@@ -240,6 +375,24 @@ const styles = StyleSheet.create({
     },
     headerSpacer: {
         width: 32,
+    },
+    carImage: {
+        width: '100%',
+        height: 210,
+        backgroundColor: '#E8EAF0',
+    },
+    dateTrigger: {
+        minHeight: 48,
+        justifyContent: 'center',
+        paddingHorizontal: 14,
+        borderWidth: 1,
+        borderColor: '#C9CED8',
+        borderRadius: 12,
+        backgroundColor: '#F7F8FB',
+    },
+    dateTriggerText: {
+        fontSize: 14,
+        color: '#25282D',
     },
     scroll: {
         flex: 1,
