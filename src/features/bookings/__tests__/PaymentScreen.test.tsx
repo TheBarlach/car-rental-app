@@ -7,6 +7,13 @@ import { mockCars } from '../../../data/mockCars';
 import { getSavedBookings } from '../bookingService';
 
 type Props = React.ComponentProps<typeof PaymentScreen>;
+type Screen = Awaited<ReturnType<typeof render>>;
+
+async function fillValidCard(screen: Screen) {
+  await fireEvent.changeText(screen.getByLabelText('Card number'), '4242 4242 4242 4242');
+  await fireEvent.changeText(screen.getByLabelText('Expiry date'), '12/40');
+  await fireEvent.changeText(screen.getByLabelText('CVC'), '123');
+}
 
 describe('PaymentScreen', () => {
   beforeEach(async () => {
@@ -30,6 +37,7 @@ describe('PaymentScreen', () => {
       />,
     );
 
+    await fillValidCard(screen);
     await fireEvent.press(screen.getByText(/Pay Now/));
 
     expect(navigation.replace).toHaveBeenCalledWith(
@@ -53,6 +61,7 @@ describe('PaymentScreen', () => {
 
     expect(screen.getByText(`${car.pricePerDay} kr x 3 days`)).toBeTruthy();
 
+    await fillValidCard(screen);
     await fireEvent.press(screen.getByText(/Pay Now/));
     expect(navigation.replace).toHaveBeenCalledWith(
       'BookingConfirmation',
@@ -82,5 +91,32 @@ describe('PaymentScreen', () => {
 
     expect(screen.getByText('Full Insurance (150 kr x 1 day)')).toBeTruthy();
     expect(screen.getByText(`${car.pricePerDay + 150 + 150} kr`)).toBeTruthy();
+  });
+
+  it('does not pay when the card fields are empty', async () => {
+    const car = mockCars[0];
+    const navigation = { navigate: jest.fn(), replace: jest.fn(), goBack: jest.fn() };
+    const screen = await render(
+      <PaymentScreen
+        navigation={navigation as unknown as Props['navigation']}
+        route={{
+          key: 'Payment',
+          name: 'Payment',
+          params: {
+            car,
+            startDate: new Date(2030, 0, 10, 9).toISOString(),
+            endDate: new Date(2030, 0, 11, 9).toISOString(),
+          },
+        } as Props['route']}
+      />,
+    );
+
+    await fireEvent.press(screen.getByText(/Pay Now/));
+
+    expect(screen.getByText('Card number is required.')).toBeTruthy();
+    expect(screen.getByText('Expiry date is required.')).toBeTruthy();
+    expect(screen.getByText('CVC is required.')).toBeTruthy();
+    expect(navigation.replace).not.toHaveBeenCalled();
+    expect(await getSavedBookings()).toHaveLength(0);
   });
 });

@@ -18,6 +18,8 @@ import { spacing } from '../../../theme/spacing';
 import { typography } from '../../../theme/typography';
 
 import type { RootStackParamList } from '../../../navigation/RootNavigator';
+import { useAuth } from '../AuthProvider';
+import { register } from '../authService';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Register'>;
 
@@ -40,6 +42,7 @@ export default function RegisterScreen({ navigation }: Props) {
 
   const [errors, setErrors] = useState<Errors>({});
   const [loading, setLoading] = useState(false);
+  const { setUser } = useAuth();
 
   const validate = () => {
     const next: Errors = {};
@@ -83,20 +86,10 @@ export default function RegisterScreen({ navigation }: Props) {
     setLoading(true);
 
     try {
-      // TODO: connect to authService.register({
-      //   name,
-      //   email,
-      //   password,
-      //   acceptNewsletter,
-      // })
-
-      console.log('Sign up', {
-        name,
-        email,
-        acceptNewsletter,
-      });
-
-      navigation.replace('Map');
+      // Demo registration: the account is only remembered on this device.
+      setUser(await register(name, email));
+      // Reset so the back button cannot return to the sign-up screen.
+      navigation.reset({ index: 0, routes: [{ name: 'Map' }] });
     } finally {
       setLoading(false);
     }

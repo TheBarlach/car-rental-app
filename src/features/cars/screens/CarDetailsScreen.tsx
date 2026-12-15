@@ -19,6 +19,7 @@ import { defaultInsuranceOptions } from '../../../data/mockCars';
 import type { Car } from '../carService';
 import type { RootStackParamList } from '../../../navigation/RootNavigator';
 import { calculateBookingTotal, getRentalDays } from '../../bookings/pricing';
+import { isPickupDateInPast, startOfDay } from '../../search/dateTime';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'CarDetails'>;
 
@@ -149,7 +150,9 @@ export default function CarDetailsScreen({ navigation, route }: Props) {
     const selectedInsurance = insuranceOptions.find(
         (option) => option.id === selectedInsuranceId
     );
-    const hasValidPeriod = selectedEndDate.getTime() > selectedStartDate.getTime();
+    const startIsInPast = isPickupDateInPast(selectedStartDate);
+    const hasValidPeriod =
+        !startIsInPast && selectedEndDate.getTime() > selectedStartDate.getTime();
     const estimatedTotal = hasValidPeriod
         ? calculateBookingTotal(
             car.pricePerDay,
@@ -276,6 +279,7 @@ export default function CarDetailsScreen({ navigation, route }: Props) {
                                 testID="start-date-picker"
                                 value={selectedStartDate}
                                 mode="date"
+                                minimumDate={startOfDay()}
                                 maximumDate={selectedEndDate}
                                 onValueChange={(_, date) => {
                                     setOpenDatePicker(null);
@@ -316,7 +320,9 @@ export default function CarDetailsScreen({ navigation, route }: Props) {
                         )}
                     </View>
                     <Text style={styles.secondary}>
-                        {estimatedTotal === null
+                        {startIsInPast
+                            ? 'Start date cannot be in the past.'
+                            : estimatedTotal === null
                             ? 'Return time must be after pick-up time.'
                             : `Estimated total: ${estimatedTotal} kr`}
                     </Text>

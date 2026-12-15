@@ -16,6 +16,7 @@ import {
   CarStatus,
   mockCars,
 } from '../../../data/mockCars';
+import { validateCarForm } from '../carFormValidation';
 
 type Props = NativeStackScreenProps<
   RootStackParamList,
@@ -26,6 +27,7 @@ export default function AddCarScreen({
   navigation,
 }: Props) {
   const [name, setName] = useState('');
+  const [formErrors, setFormErrors] = useState<string[]>([]);
 
   const [
     registrationNumber,
@@ -89,20 +91,22 @@ export default function AddCarScreen({
   ];
 
   const handleCreate = () => {
-    const parsedPrice = Number(pricePerDay);
+    const errors = validateCarForm({
+      name,
+      registrationNumber,
+      pricePerDay,
+      carType,
+      gearType,
+      capacity,
+      fuelType,
+    });
+    setFormErrors(errors);
 
-    if (
-      !name.trim() ||
-      !registrationNumber.trim() ||
-      !pricePerDay.trim() ||
-      Number.isNaN(parsedPrice) ||
-      !carType ||
-      !gearType ||
-      !capacity ||
-      !fuelType
-    ) {
+    if (errors.length > 0) {
       return;
     }
+
+    const parsedPrice = Number(pricePerDay.trim());
 
     const newCar: Car = {
       id: Date.now().toString(),
@@ -474,6 +478,15 @@ export default function AddCarScreen({
 
         {/* Fixed bottom: stays visible while the form scrolls */}
         <View style={styles.footer}>
+          {formErrors.length > 0 && (
+            <View testID="form-errors" style={styles.formErrors}>
+              {formErrors.map((message) => (
+                <Text key={message} style={styles.formErrorText}>
+                  {message}
+                </Text>
+              ))}
+            </View>
+          )}
           <Pressable
             testID="create-car-button"
             style={styles.saveButton}
@@ -549,6 +562,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18,
     paddingTop: 14,
     paddingBottom: 24,
+  },
+
+  formErrors: {
+    marginBottom: 8,
+    gap: 2,
+  },
+
+  formErrorText: {
+    color: '#DC2626',
+    fontSize: 13,
   },
 
   footer: {

@@ -16,7 +16,12 @@ import {
 import { DateTimeField } from '../components/DateTimeField';
 import { FilterPicker } from '../components/FilterPicker';
 import { PriceRangeField } from '../components/PriceRangeField';
-import { combineDateAndTime, isValidRentalPeriod } from '../dateTime';
+import {
+  combineDateAndTime,
+  isPickupDateInPast,
+  isValidRentalPeriod,
+  startOfDay,
+} from '../dateTime';
 import { searchFormReducer } from '../searchFormReducer';
 import { initialSearchForm } from '../types';
 import { styles } from './SearchScreen.styles';
@@ -32,11 +37,15 @@ export default function SearchScreen({ navigation }: Props) {
     const returnDate = combineDateAndTime(state.returnDate, state.returnTime);
 
     if (Boolean(pickupDate) !== Boolean(returnDate)) {
-      setDateError('Vælg både afhentnings- og afleveringsdato for at tjekke ledighed.');
+      setDateError('Choose both a pick-up and a return date to check availability.');
+      return;
+    }
+    if (pickupDate && isPickupDateInPast(pickupDate)) {
+      setDateError('Pick-up date cannot be in the past.');
       return;
     }
     if (pickupDate && returnDate && !isValidRentalPeriod(pickupDate, returnDate)) {
-      setDateError('Aflevering skal være efter afhentning.');
+      setDateError('Return must be after pick-up.');
       return;
     }
 
@@ -73,6 +82,7 @@ export default function SearchScreen({ navigation }: Props) {
                 accessibilityLabel="Pickup date"
                 placeholder="DD/MM/YYYY"
                 value={state.pickupDate}
+                minimumDate={startOfDay()}
                 onChange={(value) => dispatch({ type: 'setPickupDate', value })}
               />
               <DateTimeField
@@ -90,6 +100,7 @@ export default function SearchScreen({ navigation }: Props) {
                 accessibilityLabel="Return date"
                 placeholder="DD/MM/YYYY"
                 value={state.returnDate}
+                minimumDate={state.pickupDate ?? startOfDay()}
                 onChange={(value) => dispatch({ type: 'setReturnDate', value })}
               />
               <DateTimeField

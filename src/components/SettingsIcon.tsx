@@ -1,6 +1,10 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text } from 'react-native';
 
+import { Ionicons } from '@expo/vector-icons';
+
+import { useAuth } from '../features/auth/AuthProvider';
+import { getInitials } from '../features/auth/authService';
 import { colors } from '../theme/colors';
 
 type SettingsIconProps = {
@@ -10,6 +14,8 @@ type SettingsIconProps = {
 
 // Top-right profile avatar (originally from BookingsScreen) that opens Settings.
 export default function SettingsIcon({ onPress, testID = 'settings-icon' }: SettingsIconProps) {
+  const { user } = useAuth();
+
   return (
     <Pressable
       testID={testID}
@@ -19,7 +25,11 @@ export default function SettingsIcon({ onPress, testID = 'settings-icon' }: Sett
       onPress={onPress}
       style={({ pressed }) => [styles.avatar, pressed && styles.pressed]}
     >
-      <Text style={styles.avatarText}>JD</Text>
+      {user ? (
+        <Text style={styles.avatarText}>{getInitials(user.name)}</Text>
+      ) : (
+        <Ionicons name="person" size={16} color={colors.white} />
+      )}
     </Pressable>
   );
 }

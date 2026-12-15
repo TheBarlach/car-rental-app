@@ -14,6 +14,8 @@ export interface DateTimeFieldProps {
   placeholder: string;
   value: Date | null;
   onChange: (value: Date) => void;
+  // Earliest selectable date (date mode only).
+  minimumDate?: Date;
 }
 
 const ICONS: Record<DateTimeFieldMode, keyof typeof Ionicons.glyphMap> = {
@@ -39,6 +41,7 @@ export function DateTimeField({
   placeholder,
   value,
   onChange,
+  minimumDate,
 }: DateTimeFieldProps) {
   const [isOpen, setIsOpen] = useState(false);
 
@@ -58,8 +61,9 @@ export function DateTimeField({
       {isOpen ? (
         <DateTimePicker
           testID="mock-datetime-picker"
-          value={value ?? new Date()}
+          value={value ?? minimumDate ?? new Date()}
           mode={mode}
+          minimumDate={mode === 'date' ? minimumDate : undefined}
           onValueChange={(_event, selectedDate) => {
             setIsOpen(false);
             onChange(selectedDate);

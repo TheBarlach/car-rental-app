@@ -15,11 +15,12 @@ import MapRouteScreen from '../features/map/screens/MapRouteScreen';
 import SearchScreen from '../features/search/screens/SearchScreen';
 import CarListScreen from '../features/cars/screens/CarListScreen';
 import CarDetailsScreen from '../features/cars/screens/CarDetailsScreen';
-import CreateBookingScreen from '../features/bookings/screens/CreateBookingScreen';
 import PaymentScreen from '../features/bookings/screens/PaymentScreen';
-import MyBookingsScreen from '../features/bookings/screens/MyBookingsScreen';
 
 import SettingsScreen from '../features/settings/screens/SettingsScreen';
+import PersonalInformationScreen from '../features/settings/screens/PersonalInformationScreen';
+import HelpSupportScreen from '../features/settings/screens/HelpSupportScreen';
+import AboutScreen from '../features/settings/screens/AboutScreen';
 
 import AdminScreen from '../features/admin/screens/AdminScreen';
 import AddCarScreen from '../features/admin/screens/AddCarScreen';
@@ -66,7 +67,6 @@ export type RootStackParamList = {
         insurance?: string;
       }
     | undefined;
-  CreateBooking: { carId?: string } | undefined;
   Payment:
     | {
         carId?: string;
@@ -91,10 +91,6 @@ export type RootStackParamList = {
   };
 
   PersonalInformation: undefined;
-  DriversLicense: undefined;
-  PaymentMethods: undefined;
-  MyBooking: undefined;
-  Notifications: undefined;
   HelpSupport: undefined;
   About: undefined;
 };
@@ -146,18 +142,8 @@ export default function RootNavigator() {
         />
 
         <Stack.Screen
-          name="CreateBooking"
-          component={CreateBookingScreen}
-        />
-
-        <Stack.Screen
           name="Payment"
           component={PaymentScreen}
-        />
-
-        <Stack.Screen
-          name="MyBooking"
-          component={MyBookingsScreen}
         />
 
         <Stack.Screen
@@ -178,6 +164,21 @@ export default function RootNavigator() {
         <Stack.Screen
           name="Settings"
           component={SettingsScreen}
+        />
+
+        <Stack.Screen
+          name="PersonalInformation"
+          component={PersonalInformationScreen}
+        />
+
+        <Stack.Screen
+          name="HelpSupport"
+          component={HelpSupportScreen}
+        />
+
+        <Stack.Screen
+          name="About"
+          component={AboutScreen}
         />
 
         <Stack.Screen

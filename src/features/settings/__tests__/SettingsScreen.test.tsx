@@ -6,12 +6,15 @@ import {
 } from '@testing-library/react-native';
 
 import SettingsScreen from '../screens/SettingsScreen';
+import { AuthProvider } from '../../auth/AuthProvider';
 
 describe('SettingsScreen', () => {
   const mockNavigate = jest.fn();
+  const mockReset = jest.fn();
 
   const navigation = {
     navigate: mockNavigate,
+    reset: mockReset,
   } as any;
 
   const route = {
@@ -25,10 +28,12 @@ describe('SettingsScreen', () => {
 
   const renderScreen = async () => {
     await render(
-      <SettingsScreen
-        navigation={navigation}
-        route={route}
-      />,
+      <AuthProvider initialUser={{ name: 'Maria Mikkelsen', email: 'maria@example.com' }}>
+        <SettingsScreen
+          navigation={navigation}
+          route={route}
+        />
+      </AuthProvider>,
     );
   };
 
@@ -38,13 +43,18 @@ describe('SettingsScreen', () => {
     expect(screen.getByText('Settings')).toBeTruthy();
   });
 
-  it('renders the user information', async () => {
+  it('renders the signed-in user information', async () => {
     await renderScreen();
 
     expect(screen.getByText('Maria Mikkelsen')).toBeTruthy();
-    expect(
-      screen.getByText('maria.mikkelsen@gmail.com'),
-    ).toBeTruthy();
+    expect(screen.getByText('maria@example.com')).toBeTruthy();
+    expect(screen.getByText('MM')).toBeTruthy();
+  });
+
+  it('shows a guest when nobody is signed in', async () => {
+    await render(<SettingsScreen navigation={navigation} route={route} />);
+
+    expect(screen.getByText('Guest')).toBeTruthy();
   });
 
   it('renders the main settings options', async () => {
@@ -52,8 +62,6 @@ describe('SettingsScreen', () => {
 
     expect(screen.getByText('Admin Page')).toBeTruthy();
     expect(screen.getByText('Personal Information')).toBeTruthy();
-    expect(screen.getByText("Driver's License")).toBeTruthy();
-    expect(screen.getByText('Payment Methods')).toBeTruthy();
     expect(screen.getByText('My Booking')).toBeTruthy();
     expect(screen.getByText('Notifications')).toBeTruthy();
     expect(screen.getByText('Help & Support')).toBeTruthy();
@@ -74,22 +82,6 @@ describe('SettingsScreen', () => {
     await fireEvent.press(screen.getByText('Personal Information'));
 
     expect(mockNavigate).toHaveBeenCalledWith('PersonalInformation');
-  });
-
-  it('navigates to driver license when pressed', async () => {
-    await renderScreen();
-
-    await fireEvent.press(screen.getByText("Driver's License"));
-
-    expect(mockNavigate).toHaveBeenCalledWith('DriversLicense');
-  });
-
-  it('navigates to payment methods when pressed', async () => {
-    await renderScreen();
-
-    await fireEvent.press(screen.getByText('Payment Methods'));
-
-    expect(mockNavigate).toHaveBeenCalledWith('PaymentMethods');
   });
 
   it('navigates to bookings when My Booking is pressed', async () => {
@@ -122,12 +114,16 @@ describe('SettingsScreen', () => {
     expect(mockNavigate).toHaveBeenCalledWith('About');
   });
 
-  it('navigates to login when logout is pressed', async () => {
+  it('signs out and resets the stack to login when logout is pressed', async () => {
     await renderScreen();
 
     await fireEvent.press(screen.getByText('Log Out'));
 
-    expect(mockNavigate).toHaveBeenCalledWith('Login');
+    expect(mockReset).toHaveBeenCalledWith({
+      index: 0,
+      routes: [{ name: 'Login' }],
+    });
+    expect(screen.getByText('Guest')).toBeTruthy();
   });
 
   it('renders the bottom navigation', async () => {
